@@ -39,9 +39,9 @@ export const SIZE = { width: 1080, height: 1920 };
 const PAPER = '#F8F5EF';
 const DENIM = '#2F5878';
 const GOLD = '#F4B941';
-/** The logo's drawn size; the file is 720x665. */
-const LOGO_W = 640;
-const LOGO_H = Math.round((LOGO_W * 665) / 720);
+/** The logo's drawn size; the file is 1000x923. */
+const LOGO_W = 880;
+const LOGO_H = Math.round((LOGO_W * 923) / 1000);
 
 export function inviteCard(plan: PlanSummary | null, lockup: string | null) {
   const name = plan?.name?.trim() || 'You’re invited';
@@ -100,10 +100,10 @@ export function inviteCard(plan: PlanSummary | null, lockup: string | null) {
           src={lockup}
           width={LOGO_W}
           height={LOGO_H}
-          style={{ width: LOGO_W, height: LOGO_H, marginTop: 300 }}
+          style={{ width: LOGO_W, height: LOGO_H, marginTop: 280 }}
         />
       ) : (
-        <div style={{ display: 'flex', height: LOGO_H, marginTop: 300 }} />
+        <div style={{ display: 'flex', height: LOGO_H, marginTop: 280 }} />
       )}
 
       <div style={foot}>
