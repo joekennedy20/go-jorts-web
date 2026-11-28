@@ -28,3 +28,26 @@ export async function jortsMark(): Promise<string | null> {
     return null;
   }
 }
+
+let lockup: string | null = null;
+
+/**
+ * The full Jorts logo — shorts over the wordmark — at the size the
+ * plain invite card draws it (Joe, 2026-11-28: the default card is
+ * the logo on stitched paper). Cropped from public/jorts-logo.png to
+ * the artwork, 720 wide. Memoised like the mark.
+ */
+export async function jortsLockup(): Promise<string | null> {
+  if (lockup) {
+    return lockup;
+  }
+  try {
+    const buf = await readFile(
+      join(process.cwd(), 'app', 'jorts-lockup.png'),
+    );
+    lockup = `data:image/png;base64,${buf.toString('base64')}`;
+    return lockup;
+  } catch {
+    return null;
+  }
+}

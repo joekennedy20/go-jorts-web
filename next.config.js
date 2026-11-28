@@ -23,6 +23,7 @@ const nextConfig = {
       '/invite/[token]/opengraph-image': [
         './app/fonts/*.ttf',
         './app/jorts-mark.png',
+        './app/jorts-lockup.png',
       ],
       '/out/[token]/opengraph-image': ['./app/fonts/*.ttf'],
     },

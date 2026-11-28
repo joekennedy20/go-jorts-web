@@ -25,6 +25,9 @@ import { join } from 'node:path';
 
 export const DISPLAY = 'Anton';
 export const BODY = 'Poppins';
+/** The plain invite card's face — the app's own, so the card the
+ *  composer previews and the one the text shows are the same card. */
+export const CARD = 'Inter';
 
 export const NAVY = '#0D1F2D';
 export const GOLD = '#E8A020';
@@ -32,12 +35,16 @@ export const GOLD = '#E8A020';
 /** Both faces, shaped for ImageResponse's `fonts`. */
 export async function ogFonts() {
   const dir = join(process.cwd(), 'app', 'fonts');
-  const [display, body] = await Promise.all([
+  const [display, body, card, cardBold] = await Promise.all([
     readFile(join(dir, 'Anton-Regular.ttf')),
     readFile(join(dir, 'Poppins-Regular.ttf')),
+    readFile(join(dir, 'Inter-Regular.ttf')),
+    readFile(join(dir, 'Inter-SemiBold.ttf')),
   ]);
   return [
     { name: DISPLAY, data: display, style: 'normal' as const },
     { name: BODY, data: body, style: 'normal' as const },
+    { name: CARD, data: card, weight: 400 as const, style: 'normal' as const },
+    { name: CARD, data: cardBold, weight: 600 as const, style: 'normal' as const },
   ];
 }

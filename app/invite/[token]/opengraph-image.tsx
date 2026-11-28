@@ -14,7 +14,7 @@ import { ImageResponse } from 'next/og';
 import { getPlanSummary } from './invite-data';
 import { SIZE, inviteCard } from './invite-card';
 import { ogFonts } from '@/app/og-fonts';
-import { jortsMark } from '@/app/og-mark';
+import { jortsLockup } from '@/app/og-mark';
 import { posterImage } from './poster';
 
 /** NOT edge, deliberately — see app/og-fonts.ts for why. */
@@ -54,7 +54,7 @@ export default async function Image({
       size,
     );
   }
-  return new ImageResponse(inviteCard(plan, await jortsMark()), {
+  return new ImageResponse(inviteCard(plan, await jortsLockup()), {
     ...size,
     fonts: await ogFonts(),
   });
