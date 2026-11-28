@@ -13,7 +13,12 @@
  * So the frame is the card's shape and nothing has to be fitted
  * into anything. A designed card is served as itself, pixel for
  * pixel — the app captures at exactly 1080x1920. A plan with no
- * design gets this: the same pass, stood up.
+ * design gets this: the Jorts logo on stitched paper, with the plan
+ * at the foot of it (Joe, 2026-11-28, "B" of three mockups, without
+ * the word under the logo). It replaced a navy date block across the
+ * top half. The app's composer draws the same card as its preview
+ * (src/components/invite/DefaultInviteCard.tsx) — keep the two in
+ * step.
  *
  * Nothing here says who is in or out. A preview is a frozen PNG and
  * attendance changes all evening, so a card saying "8 going" is a
@@ -26,53 +31,28 @@
  */
 import type { PlanSummary } from './invite-data';
 import { formatDay } from './invite-data';
-import { BODY, DISPLAY } from '@/app/og-fonts';
+import { CARD } from '@/app/og-fonts';
 
 export const SIZE = { width: 1080, height: 1920 };
-/** The date, across the top. Just over half, because 9:16 is a lot
- *  of card and three lines of plan will not fill the rest of it —
- *  at 700 the paper had a dead band above the name wider than the
- *  name itself. */
-const BLOCK_H = 980;
 
-const NAVY = '#0D1F2D';
-const INK = '#16212C';
-const INK_SOFT = '#5C6873';
-const GOLD = '#E8A020';
-const PAPER = '#F6F4EF';
+/** The app's own colours, so this matches the composer's preview. */
+const PAPER = '#F8F5EF';
+const DENIM = '#2F5878';
+const GOLD = '#F4B941';
+/** The logo's drawn size; the file is 720x665. */
+const LOGO_W = 640;
+const LOGO_H = Math.round((LOGO_W * 665) / 720);
 
-/**
- * Weekday, day number and month, each independently optional.
- *
- * `formatDay` returns the raw string it was given when it can't
- * parse one, so every piece here is taken defensively: the day
- * NUMBER comes off the ISO date rather than out of the formatted
- * string, because it is the biggest thing on the card and the one
- * worth being sure of.
- */
-function datePieces(plan: PlanSummary | null) {
-  if (!plan?.day) {
-    return { weekday: '', dayNum: '', month: '' };
-  }
-  const long = formatDay(plan.day);
-  const [weekday, rest] = long.split(', ');
-  const [month] = (rest || '').split(' ');
-  const iso = /^(\d{4})-(\d{2})-(\d{2})$/.exec(plan.day);
-  const dayNum = iso ? String(Number(iso[3])) : (rest || '').split(' ')[1] || '';
-  return { weekday: rest ? weekday : '', dayNum, month: rest ? month : '' };
-}
-
-export function inviteCard(plan: PlanSummary | null, mark: string | null) {
+export function inviteCard(plan: PlanSummary | null, lockup: string | null) {
   const name = plan?.name?.trim() || 'You’re invited';
   // Still picking: the day it's parked on isn't the night, so the
   // card names the choices instead of a date.
   const picking = plan?.options?.status === 'open' ? plan.options : null;
-  const { weekday, dayNum, month } = picking
-    ? { weekday: '', dayNum: '', month: '' }
-    : datePieces(plan);
-  const time = picking
+  const when = picking
     ? `Pick a night: ${picking.times.map((t) => t.label.split(' ')[0]).join(' · ')}`
-    : plan?.time?.trim() || '';
+    : [plan?.day ? shortDay(plan.day) : '', plan?.time?.trim() || '']
+        .filter(Boolean)
+        .join(' · ');
 
   // Plans are very often named after the place — "Kemper's" at
   // Kemper's — and printing it twice reads as a bug in the card
@@ -86,63 +66,74 @@ export function inviteCard(plan: PlanSummary | null, mark: string | null) {
   const showPlace =
     place && place.toLowerCase() !== name.toLowerCase() ? place : null;
 
+  const host = plan?.host?.name?.trim().split(/\s+/)[0];
+  const footer = host
+    ? `${host.toUpperCase()}’S PLAN · TAP TO SAY YOU’RE IN`
+    : 'TAP TO SAY YOU’RE IN';
+
   return (
     <div style={shell}>
-      <div style={block}>
-        {dayNum ? (
-          // A real box, not a fragment: Satori lays a fragment's
-          // children out in a ROW whatever the parent says.
-          <div style={stack}>
-            <div style={weekdayText}>{weekday.slice(0, 3).toUpperCase()}</div>
-            <div style={dayText}>{dayNum}</div>
-            <div style={monthText}>{month}</div>
-          </div>
-        ) : mark ? (
-          // No date — an unresolvable token, or a plan saved without
-          // one. On white, because the mark is navy and so is this.
-          <div style={markBadge}>
-            <img
-              src={mark}
-              width={230}
-              height={211}
-              style={{ width: 230, height: 211 }}
-            />
-          </div>
-        ) : null}
-      </div>
+      {/* The stitching: the pocket seams on the logo, run round the
+          card. An SVG because Satori draws a dashed CSS border solid. */}
+      <svg
+        width={SIZE.width}
+        height={SIZE.height}
+        viewBox={`0 0 ${SIZE.width} ${SIZE.height}`}
+        style={{ position: 'absolute', top: 0, left: 0 }}
+      >
+        <rect
+          x={43}
+          y={43}
+          width={SIZE.width - 86}
+          height={SIZE.height - 86}
+          rx={40}
+          fill="none"
+          stroke={GOLD}
+          strokeWidth={10}
+          strokeDasharray="44 26"
+          strokeLinecap="round"
+        />
+      </svg>
 
-      <div style={body}>
+      {lockup ? (
+        <img
+          src={lockup}
+          width={LOGO_W}
+          height={LOGO_H}
+          style={{ width: LOGO_W, height: LOGO_H, marginTop: 300 }}
+        />
+      ) : (
+        <div style={{ display: 'flex', height: LOGO_H, marginTop: 300 }} />
+      )}
+
+      <div style={foot}>
         <div
           style={{
             ...title,
             // User-typed, so it has to survive "dinner" and "Auburn
             // homecoming tailgate thing" in the same box.
-            fontSize: name.length > 30 ? 118 : name.length > 18 ? 146 : 184,
+            fontSize: name.length > 30 ? 66 : name.length > 18 ? 80 : 96,
           }}
         >
           {name}
         </div>
-
-        {time ? <div style={timeText}>{time}</div> : null}
-
-        {showPlace ? (
-          <div style={whereRow}>
-            <div style={pin} />
-            <div style={where}>{showPlace}</div>
-          </div>
-        ) : null}
-
-        {!time && !showPlace ? (
-          <div style={timeText}>tap to see the plan</div>
-        ) : null}
+        {when ? <div style={line}>{when}</div> : null}
+        {showPlace ? <div style={line}>{showPlace}</div> : null}
+        <div style={small}>{footer}</div>
       </div>
-
-      {/* The sign-off. Only when the block isn't already carrying it. */}
-      {mark && dayNum ? (
-        <img src={mark} width={150} height={138} style={signoff} />
-      ) : null}
     </div>
   );
+}
+
+/** "Fri, Dec 5" — the long form doesn't fit one line at this size. */
+function shortDay(day: string): string {
+  const long = formatDay(day);
+  const [weekday, rest] = long.split(', ');
+  if (!rest) {
+    return long;
+  }
+  const [month, num] = rest.split(' ');
+  return `${weekday.slice(0, 3)}, ${month.slice(0, 3)} ${num ?? ''}`.trim();
 }
 
 // Satori needs explicit display:flex on anything with children, and no
@@ -152,112 +143,48 @@ const shell: React.CSSProperties = {
   height: '100%',
   display: 'flex',
   flexDirection: 'column',
+  alignItems: 'center',
   backgroundColor: PAPER,
   position: 'relative',
 };
 
-const block: React.CSSProperties = {
-  width: SIZE.width,
-  height: BLOCK_H,
-  backgroundColor: NAVY,
+const foot: React.CSSProperties = {
   display: 'flex',
   flexDirection: 'column',
   alignItems: 'center',
-  justifyContent: 'center',
-};
-
-const stack: React.CSSProperties = {
-  display: 'flex',
-  flexDirection: 'column',
-  alignItems: 'center',
-};
-
-const markBadge: React.CSSProperties = {
-  width: 300,
-  height: 282,
-  borderRadius: 60,
-  backgroundColor: '#FFFFFF',
-  alignItems: 'center',
-  justifyContent: 'center',
-  display: 'flex',
-};
-
-const weekdayText: React.CSSProperties = {
-  display: 'flex',
-  fontFamily: BODY,
-  fontSize: 54,
-  letterSpacing: 8,
-  color: GOLD,
-};
-
-const dayText: React.CSSProperties = {
-  display: 'flex',
-  fontFamily: DISPLAY,
-  fontSize: 400,
-  color: '#FFFFFF',
-  lineHeight: 1,
-  marginTop: 10,
-};
-
-const monthText: React.CSSProperties = {
-  display: 'flex',
-  fontFamily: BODY,
-  fontSize: 54,
-  color: 'rgba(255,255,255,0.74)',
-  marginTop: 14,
-};
-
-const body: React.CSSProperties = {
-  width: SIZE.width,
-  height: SIZE.height - BLOCK_H,
-  display: 'flex',
-  flexDirection: 'column',
-  justifyContent: 'center',
-  padding: '0 88px',
+  position: 'absolute',
+  left: 110,
+  right: 110,
+  bottom: 140,
 };
 
 const title: React.CSSProperties = {
   display: 'flex',
-  fontFamily: DISPLAY,
-  color: INK,
-  lineHeight: 1.03,
-  letterSpacing: -3,
+  textAlign: 'center',
+  justifyContent: 'center',
+  fontFamily: CARD,
+  fontWeight: 600,
+  color: DENIM,
+  lineHeight: 1.15,
+  letterSpacing: -1,
 };
 
-const timeText: React.CSSProperties = {
+const line: React.CSSProperties = {
   display: 'flex',
-  fontFamily: BODY,
-  fontSize: 76,
-  color: INK_SOFT,
-  marginTop: 40,
-};
-
-const whereRow: React.CSSProperties = {
-  display: 'flex',
-  alignItems: 'center',
+  textAlign: 'center',
+  fontFamily: CARD,
+  fontWeight: 400,
+  fontSize: 50,
+  color: DENIM,
   marginTop: 22,
 };
 
-const pin: React.CSSProperties = {
+const small: React.CSSProperties = {
   display: 'flex',
-  width: 24,
-  height: 24,
-  borderRadius: 12,
-  backgroundColor: GOLD,
-  marginRight: 22,
-};
-
-const where: React.CSSProperties = {
-  display: 'flex',
-  fontFamily: BODY,
-  fontSize: 64,
-  color: INK_SOFT,
-};
-
-const signoff: React.CSSProperties = {
-  position: 'absolute',
-  right: 72,
-  bottom: 72,
-  width: 150,
-  height: 138,
+  fontFamily: CARD,
+  fontWeight: 400,
+  fontSize: 32,
+  letterSpacing: 2,
+  color: 'rgba(47,88,120,0.7)',
+  marginTop: 44,
 };
