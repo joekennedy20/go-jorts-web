@@ -38,6 +38,7 @@
  *   /map/*     invites to an invite-only campus map
  *   /g/*       a group's reusable invite link
  *   /p/*       a plan, from the link in someone's own calendar
+ *   /f/*       a person's own friend link
  *
  * /invite/* was left out on the theory that those pages are "web-only
  * RSVPs, no app handling there". That stopped being true, and the cost
@@ -94,6 +95,13 @@ export async function GET() {
               // subscription. The app opens the plan (Joe, 2026-09-22).
               '/': '/p/*',
               comment: 'Open a plan from a calendar link',
+            },
+            {
+              // A person's own friend link, texted to a contact from
+              // Friends > Add. The app adds them (Joe, 2026-11-30).
+              // Claimed in the same change that starts sending it.
+              '/': '/f/*',
+              comment: 'Open a friend link in the app',
             },
           ],
         },
