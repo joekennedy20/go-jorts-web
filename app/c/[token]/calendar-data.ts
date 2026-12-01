@@ -9,7 +9,7 @@ import { API_URL } from '@/app/api-url';
 
 export { API_URL };
 
-export type Block = 'lunch' | 'day' | 'evening';
+export type Block = 'morning' | 'lunch' | 'afternoon' | 'day' | 'evening';
 
 export interface Slot {
   /** "2026-12-13:evening" */
@@ -77,14 +77,20 @@ function parse(day: string): Date {
 }
 
 const BLOCK_WORD: Record<Block, string> = {
+  morning: 'morning',
   lunch: 'lunch',
+  afternoon: 'afternoon',
   day: 'daytime',
   evening: 'night',
 };
 
-/** "Sat night" · "Thu lunch" · "tonight" */
+/** "Sat night" · "Fri morning" · "tonight" · "this afternoon" */
 export function slotWords(day: string, block: Block, today: string): string {
-  if (day === today) return block === 'evening' ? 'tonight' : `${BLOCK_WORD[block]} today`;
+  if (day === today) {
+    if (block === 'evening') return 'tonight';
+    if (block === 'morning' || block === 'afternoon') return `this ${BLOCK_WORD[block]}`;
+    return `${BLOCK_WORD[block]} today`;
+  }
   const wd = parse(day).toLocaleDateString('en-US', { weekday: 'short' });
   return `${wd} ${BLOCK_WORD[block]}`;
 }
