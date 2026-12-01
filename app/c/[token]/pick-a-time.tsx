@@ -1,0 +1,490 @@
+'use client';
+
+import { useCallback, useEffect, useRef, useState } from 'react';
+
+import {
+  API_URL,
+  CalendarPage,
+  Slot,
+  dateWords,
+  getCalendar,
+  isoDay,
+  rangeWords,
+  slotWords,
+  stateWords,
+} from './calendar-data';
+
+const APP_STORE_URL = 'https://apps.apple.com/app/id6759267210';
+const REFRESH_MS = 30_000;
+
+function clockNow() {
+  const d = new Date();
+  return { today: isoDay(d), minute: d.getHours() * 60 + d.getMinutes() };
+}
+
+/** Storage can be off (private window); the page works without it. */
+function recall(key: string): string | null {
+  try {
+    return window.localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+function remember(key: string, value: string | null) {
+  try {
+    if (value == null) window.localStorage.removeItem(key);
+    else window.localStorage.setItem(key, value);
+  } catch {
+    // nothing to do
+  }
+}
+
+export function PickATime({ token }: { token: string }) {
+  const askKey = `jorts-cal-ask-${token}`;
+  const [page, setPage] = useState<CalendarPage | null>(null);
+  const [loaded, setLoaded] = useState(false);
+  const [today, setToday] = useState('');
+  const [picked, setPicked] = useState<string | null>(null);
+  const [name, setName] = useState('');
+  const [sending, setSending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const askId = useRef<string | null>(null);
+
+  const load = useCallback(async () => {
+    const now = clockNow();
+    setToday(now.today);
+    const got = await getCalendar(token, now.today, now.minute, askId.current);
+    setPage(got);
+    setLoaded(true);
+  }, [token]);
+
+  useEffect(() => {
+    askId.current = recall(askKey);
+    setName(recall('jorts-cal-name') || '');
+    load();
+    // Counted once per browser, from here rather than from the page
+    // fetch, so a link preview isn't somebody looking.
+    const openKey = `jorts-cal-open-${token}`;
+    if (!recall(openKey)) {
+      remember(openKey, '1');
+      fetch(`${API_URL}/v1/calendar-link/${encodeURIComponent(token)}/open`, {
+        method: 'POST',
+      }).catch(() => {});
+    }
+    const timer = window.setInterval(load, REFRESH_MS);
+    const onShow = () => document.visibilityState === 'visible' && load();
+    document.addEventListener('visibilitychange', onShow);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', onShow);
+    };
+  }, [askKey, load, token]);
+
+  const ask = async () => {
+    if (!picked || sending) return;
+    const who = name.trim();
+    if (!who) {
+      setError('Add your name so they know who is asking.');
+      return;
+    }
+    setError(null);
+    setSending(true);
+    try {
+      const now = clockNow();
+      const res = await fetch(
+        `${API_URL}/v1/calendar-link/${encodeURIComponent(token)}/ask`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ slot: picked, name: who, today: now.today, minute: now.minute }),
+        },
+      );
+      if (res.status === 409 || res.status === 410) {
+        setError('That time just went. Pick another.');
+        setPicked(null);
+        await load();
+        return;
+      }
+      if (!res.ok) throw new Error('failed');
+      const got = await res.json();
+      askId.current = got.id;
+      remember(askKey, got.id);
+      remember('jorts-cal-name', who);
+      setPicked(null);
+      await load();
+    } catch {
+      setError("Couldn't send that. Try again.");
+    } finally {
+      setSending(false);
+    }
+  };
+
+  const pickAgain = () => {
+    askId.current = null;
+    remember(askKey, null);
+    load();
+  };
+
+  if (!loaded) {
+    return (
+      <main style={styles.page}>
+        <div style={styles.column} />
+      </main>
+    );
+  }
+
+  if (!page) {
+    return (
+      <Shell eyebrow="BROKEN LINK" title="This calendar isn't here">
+        <p style={styles.body}>
+          The link may have been cut off when it was copied, or your friend
+          took it down. Ask them to send it again.
+        </p>
+      </Shell>
+    );
+  }
+
+  const trip = page.kind === 'trip' && !!page.city;
+  const eyebrow = trip ? `${rangeWords(page.start_day, page.end_day).toUpperCase()}` : 'PICK A TIME';
+  const title = trip ? `${page.name}'s in ${page.city}` : `${page.name}'s calendar`;
+
+  if (page.over) {
+    return (
+      <Shell eyebrow="ALL DONE" title="These days have passed">
+        <p style={styles.body}>
+          Ask {page.name} to send a fresh calendar.
+        </p>
+      </Shell>
+    );
+  }
+
+  const mine = page.mine;
+  const waiting = mine && (mine.status === 'pending' || mine.status === 'confirming');
+  const confirmed = mine && mine.status === 'confirmed';
+  const declined = mine && mine.status === 'declined';
+  const open = page.slots.filter(s => s.state === 'open').length;
+  const pickedSlot = page.slots.find(s => s.slot === picked) || null;
+
+  // The name field opens right under the row that was tapped: at the
+  // foot of a two-week list it would be a screen away.
+  const askBox = pickedSlot ? (
+    <div style={styles.askBox}>
+      <label htmlFor="who" style={styles.label}>
+        Your name
+      </label>
+      <input
+        id="who"
+        value={name}
+        onChange={e => {
+          setName(e.target.value);
+          setError(null);
+        }}
+        maxLength={40}
+        autoComplete="given-name"
+        placeholder="Sam"
+        style={styles.input}
+      />
+      {error ? <p style={styles.error}>{error}</p> : null}
+      <button type="button" onClick={ask} disabled={sending} style={styles.cta}>
+        {sending
+          ? 'Sending…'
+          : `Ask for ${slotWords(pickedSlot.day, pickedSlot.block, today)}`}
+      </button>
+    </div>
+  ) : null;
+
+  return (
+    <Shell eyebrow={eyebrow} title={title} picture={page.picture}>
+      {confirmed && mine ? (
+        <div style={{ ...styles.notice, ...styles.noticeYes }}>
+          <p style={styles.noticeTitle}>
+            You&apos;re on for {slotWords(mine.day, mine.block, today)}
+          </p>
+          <p style={styles.noticeBody}>
+            {page.name} confirmed {dateWords(mine.day)}.
+          </p>
+          {mine.invite_token ? (
+            <a href={`/invite/${mine.invite_token}`} style={styles.cta}>
+              See the plan
+            </a>
+          ) : null}
+        </div>
+      ) : waiting && mine ? (
+        <div style={styles.notice}>
+          <p style={styles.noticeTitle}>
+            Asked for {slotWords(mine.day, mine.block, today)}
+          </p>
+          <p style={styles.noticeBody}>
+            {page.name} has been told. It isn&apos;t set until they confirm, and
+            this page will say so when they do.
+          </p>
+        </div>
+      ) : declined && mine ? (
+        <div style={styles.notice}>
+          <p style={styles.noticeTitle}>
+            {page.name} can&apos;t do {slotWords(mine.day, mine.block, today)}
+          </p>
+          <button type="button" onClick={pickAgain} style={styles.linkButton}>
+            Pick another time
+          </button>
+        </div>
+      ) : (
+        <p style={styles.body}>
+          {open === 0
+            ? `Nothing is open right now. Text ${page.name} and they can free something up.`
+            : trip
+              ? 'Claim a spot. They confirm it, and you both get the plan.'
+              : 'Tap a time that works for you. They confirm it, and you both get the plan.'}
+        </p>
+      )}
+
+      <ul style={styles.list}>
+        {page.slots.map(s => (
+          <Row
+            key={s.slot}
+            slot={s}
+            today={today}
+            trip={trip}
+            selected={picked === s.slot}
+            mine={mine?.slot === s.slot && !declined}
+            locked={!!waiting || !!confirmed}
+            onPick={() => {
+              setError(null);
+              setPicked(picked === s.slot ? null : s.slot);
+            }}
+          >
+            {picked === s.slot ? askBox : null}
+          </Row>
+        ))}
+      </ul>
+
+      {!pickedSlot && error ? <p style={styles.error}>{error}</p> : null}
+
+      <p style={styles.footnote}>
+        Sent from Jorts, where friends see when each other is free.{' '}
+        <a href={APP_STORE_URL} style={styles.footLink}>
+          Get the app
+        </a>
+        .
+      </p>
+    </Shell>
+  );
+}
+
+function Row({
+  slot,
+  today,
+  trip,
+  selected,
+  mine,
+  locked,
+  onPick,
+  children,
+}: {
+  slot: Slot;
+  today: string;
+  trip: boolean;
+  selected: boolean;
+  mine: boolean;
+  locked: boolean;
+  onPick: () => void;
+  children?: React.ReactNode;
+}) {
+  // On a trip a spot somebody has can still be joined.
+  const pickable = !locked && (slot.state === 'open' || (trip && slot.state === 'taken'));
+  const words = slotWords(slot.day, slot.block, today);
+  const right = mine ? 'You asked' : stateWords(slot);
+  const tone =
+    slot.state === 'open' ? styles.rowOpen : slot.state === 'taken' ? styles.rowTaken : styles.rowBusy;
+  const inner = (
+    <>
+      <span style={styles.rowLeft}>
+        <span style={styles.rowWhen}>{words.charAt(0).toUpperCase() + words.slice(1)}</span>
+        <span style={styles.rowDate}>{dateWords(slot.day)}</span>
+      </span>
+      <span style={styles.rowRight}>
+        {right}
+        {trip && slot.asked > 0 && !mine ? ` · ${slot.asked} asked` : ''}
+      </span>
+    </>
+  );
+  return (
+    <li style={styles.item}>
+      {pickable ? (
+        <button
+          type="button"
+          onClick={onPick}
+          aria-pressed={selected}
+          style={{ ...styles.row, ...tone, ...(selected ? styles.rowSelected : null) }}
+        >
+          {inner}
+        </button>
+      ) : (
+        <div style={{ ...styles.row, ...tone, ...(mine ? styles.rowSelected : null) }}>{inner}</div>
+      )}
+      {children}
+    </li>
+  );
+}
+
+function Shell({
+  eyebrow,
+  title,
+  picture,
+  children,
+}: {
+  eyebrow: string;
+  title: string;
+  picture?: string | null;
+  children: React.ReactNode;
+}) {
+  return (
+    <main style={styles.page}>
+      <div style={styles.column}>
+        <div style={styles.card}>
+          <div style={styles.head}>
+            {picture ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={picture} alt="" width={44} height={44} style={styles.face} />
+            ) : null}
+            <div>
+              <p style={styles.eyebrow}>{eyebrow}</p>
+              <h1 style={styles.title}>{title}</h1>
+            </div>
+          </div>
+          {children}
+        </div>
+      </div>
+    </main>
+  );
+}
+
+// The same night palette as the friend and group pages, so every Jorts
+// link looks like it came from the same place.
+const INK = '#F6F1E8';
+const GOLD = '#F4B941';
+const styles: Record<string, React.CSSProperties> = {
+  page: {
+    minHeight: '100dvh',
+    padding: '28px 16px 48px',
+    background: '#0B141D',
+    fontFamily:
+      'Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
+  },
+  column: { width: '100%', maxWidth: 440, margin: '0 auto' },
+  card: {
+    background: '#16222C',
+    borderRadius: 20,
+    padding: '26px 18px 22px',
+    border: '1px solid rgba(246,241,232,0.10)',
+    boxSizing: 'border-box',
+  },
+  head: { display: 'flex', gap: 12, alignItems: 'center' },
+  face: { borderRadius: 22, objectFit: 'cover', flex: 'none' },
+  eyebrow: {
+    margin: 0,
+    fontSize: 11.5,
+    letterSpacing: '0.16em',
+    fontWeight: 700,
+    color: '#C9A24B',
+  },
+  title: { margin: '6px 0 0', fontSize: 26, lineHeight: 1.18, color: INK, fontWeight: 600 },
+  body: {
+    margin: '16px 0 0',
+    fontSize: 15.5,
+    lineHeight: 1.5,
+    color: 'rgba(246,241,232,0.72)',
+  },
+  list: { listStyle: 'none', margin: '18px 0 0', padding: 0 },
+  item: { marginTop: 8 },
+  row: {
+    width: '100%',
+    display: 'flex',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    gap: 12,
+    padding: '13px 14px',
+    borderRadius: 12,
+    border: '1px solid rgba(246,241,232,0.10)',
+    background: 'transparent',
+    fontFamily: 'inherit',
+    textAlign: 'left',
+    boxSizing: 'border-box',
+    minHeight: 56,
+  },
+  rowOpen: {
+    background: 'rgba(93,202,165,0.12)',
+    borderColor: 'rgba(93,202,165,0.45)',
+    color: '#9FE1CB',
+    cursor: 'pointer',
+  },
+  rowTaken: { color: 'rgba(246,241,232,0.72)', cursor: 'pointer' },
+  rowBusy: { color: 'rgba(246,241,232,0.38)' },
+  rowSelected: { borderColor: GOLD, boxShadow: `0 0 0 1px ${GOLD}` },
+  rowLeft: { display: 'flex', flexDirection: 'column', gap: 2 },
+  rowWhen: { fontSize: 16, fontWeight: 600, color: 'inherit' },
+  rowDate: { fontSize: 12.5, color: 'rgba(246,241,232,0.5)' },
+  rowRight: { fontSize: 14, fontWeight: 600, textAlign: 'right' },
+  askBox: { margin: '10px 0 14px' },
+  label: { display: 'block', fontSize: 13, color: 'rgba(246,241,232,0.6)', marginBottom: 6 },
+  input: {
+    width: '100%',
+    boxSizing: 'border-box',
+    padding: '13px 14px',
+    borderRadius: 12,
+    border: '1px solid rgba(246,241,232,0.22)',
+    background: '#0B141D',
+    color: INK,
+    fontSize: 16,
+  },
+  cta: {
+    display: 'block',
+    width: '100%',
+    boxSizing: 'border-box',
+    marginTop: 12,
+    padding: '15px 20px',
+    borderRadius: 12,
+    border: 'none',
+    background: GOLD,
+    color: '#0B141D',
+    fontSize: 16,
+    fontWeight: 700,
+    textAlign: 'center',
+    textDecoration: 'none',
+    cursor: 'pointer',
+    fontFamily: 'inherit',
+  },
+  error: { margin: '10px 0 0', fontSize: 14, color: '#F09595' },
+  notice: {
+    marginTop: 16,
+    padding: '14px 14px',
+    borderRadius: 12,
+    background: 'rgba(244,185,65,0.10)',
+    border: '1px solid rgba(244,185,65,0.35)',
+  },
+  noticeYes: {
+    background: 'rgba(93,202,165,0.12)',
+    borderColor: 'rgba(93,202,165,0.45)',
+  },
+  noticeTitle: { margin: 0, fontSize: 17, fontWeight: 600, color: INK },
+  noticeBody: { margin: '6px 0 0', fontSize: 14.5, lineHeight: 1.45, color: 'rgba(246,241,232,0.72)' },
+  linkButton: {
+    marginTop: 10,
+    padding: 0,
+    border: 'none',
+    background: 'none',
+    color: GOLD,
+    fontSize: 15,
+    fontWeight: 600,
+    cursor: 'pointer',
+    fontFamily: 'inherit',
+  },
+  footnote: {
+    margin: '20px 0 0',
+    fontSize: 12.5,
+    lineHeight: 1.5,
+    color: 'rgba(246,241,232,0.5)',
+    textAlign: 'center',
+  },
+  footLink: { color: 'rgba(246,241,232,0.8)' },
+};
