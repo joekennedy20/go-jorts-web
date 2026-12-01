@@ -6,6 +6,8 @@ import {
   API_URL,
   CalendarPage,
   Slot,
+  calendarLinks,
+  clock,
   dateWords,
   getCalendar,
   isoDay,
@@ -16,6 +18,15 @@ import {
 
 const APP_STORE_URL = 'https://apps.apple.com/app/id6759267210';
 const REFRESH_MS = 30_000;
+
+/** The browser's timezone, when it will say. */
+function zone(): string | null {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || null;
+  } catch {
+    return null;
+  }
+}
 
 function clockNow() {
   const d = new Date();
@@ -84,7 +95,7 @@ export function PickATime({ token }: { token: string }) {
     if (!picked || sending) return;
     const who = name.trim();
     if (!who) {
-      setError('Add your name so they know who is asking.');
+      setError('Add your name so they know who it is.');
       return;
     }
     setError(null);
@@ -96,7 +107,13 @@ export function PickATime({ token }: { token: string }) {
         {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ slot: picked, name: who, today: now.today, minute: now.minute }),
+          body: JSON.stringify({
+            slot: picked,
+            name: who,
+            today: now.today,
+            minute: now.minute,
+            tz: zone(),
+          }),
         },
       );
       if (res.status === 409 || res.status === 410) {
@@ -112,8 +129,11 @@ export function PickATime({ token }: { token: string }) {
       remember('jorts-cal-name', who);
       setPicked(null);
       await load();
+      // The answer is at the top of the page; the row tapped may be a
+      // screen below it.
+      window.scrollTo({ top: 0, behavior: 'smooth' });
     } catch {
-      setError("Couldn't send that. Try again.");
+      setError("Couldn't book that. Try again.");
     } finally {
       setSending(false);
     }
@@ -161,7 +181,8 @@ export function PickATime({ token }: { token: string }) {
   const mine = page.mine;
   const waiting = mine && (mine.status === 'pending' || mine.status === 'confirming');
   const confirmed = mine && mine.status === 'confirmed';
-  const declined = mine && mine.status === 'declined';
+  const declined = mine && (mine.status === 'declined' || mine.status === 'cancelled');
+  const cal = confirmed && mine ? calendarLinks(token, mine, page.name) : null;
   const open = page.slots.filter(s => s.state === 'open').length;
   const pickedSlot = page.slots.find(s => s.slot === picked) || null;
 
@@ -187,8 +208,8 @@ export function PickATime({ token }: { token: string }) {
       {error ? <p style={styles.error}>{error}</p> : null}
       <button type="button" onClick={ask} disabled={sending} style={styles.cta}>
         {sending
-          ? 'Sending…'
-          : `Ask for ${slotWords(pickedSlot.day, pickedSlot.block, today)}`}
+          ? 'Booking…'
+          : `Book ${slotWords(pickedSlot.day, pickedSlot.block, today)}`}
       </button>
     </div>
   ) : null;
@@ -201,10 +222,22 @@ export function PickATime({ token }: { token: string }) {
             You&apos;re on for {slotWords(mine.day, mine.block, today)}
           </p>
           <p style={styles.noticeBody}>
-            {page.name} confirmed {dateWords(mine.day)}.
+            {dateWords(mine.day)}
+            {mine.start_minute != null ? ` at ${clock(mine.start_minute)}` : ''} with{' '}
+            {page.name}. It&apos;s on their calendar.
           </p>
+          {cal ? (
+            <>
+              <a href={cal.file} style={styles.cta}>
+                Add to my calendar
+              </a>
+              <a href={cal.google} target="_blank" rel="noreferrer" style={styles.second}>
+                Add to Google Calendar
+              </a>
+            </>
+          ) : null}
           {mine.invite_token ? (
-            <a href={`/invite/${mine.invite_token}`} style={styles.cta}>
+            <a href={`/invite/${mine.invite_token}`} style={cal ? styles.second : styles.cta}>
               See the plan
             </a>
           ) : null}
@@ -233,8 +266,8 @@ export function PickATime({ token }: { token: string }) {
           {open === 0
             ? `Nothing is open right now. Text ${page.name} and they can free something up.`
             : trip
-              ? 'Claim a spot. They confirm it, and you both get the plan.'
-              : 'Tap a time that works for you. They confirm it, and you both get the plan.'}
+              ? 'Claim a spot. It books right away, and you both get the plan.'
+              : 'Tap a time that works for you. It books right away, and you both get the plan.'}
         </p>
       )}
 
@@ -247,6 +280,7 @@ export function PickATime({ token }: { token: string }) {
             trip={trip}
             selected={picked === s.slot}
             mine={mine?.slot === s.slot && !declined}
+            booked={!!confirmed}
             locked={!!waiting || !!confirmed}
             onPick={() => {
               setError(null);
@@ -277,6 +311,7 @@ function Row({
   trip,
   selected,
   mine,
+  booked,
   locked,
   onPick,
   children,
@@ -286,6 +321,7 @@ function Row({
   trip: boolean;
   selected: boolean;
   mine: boolean;
+  booked: boolean;
   locked: boolean;
   onPick: () => void;
   children?: React.ReactNode;
@@ -293,7 +329,7 @@ function Row({
   // On a trip a spot somebody has can still be joined.
   const pickable = !locked && (slot.state === 'open' || (trip && slot.state === 'taken'));
   const words = slotWords(slot.day, slot.block, today);
-  const right = mine ? 'You asked' : stateWords(slot);
+  const right = mine ? (booked ? 'You’re on' : 'You asked') : stateWords(slot);
   const tone =
     slot.state === 'open' ? styles.rowOpen : slot.state === 'taken' ? styles.rowTaken : styles.rowBusy;
   const inner = (
@@ -453,6 +489,18 @@ const styles: Record<string, React.CSSProperties> = {
     textDecoration: 'none',
     cursor: 'pointer',
     fontFamily: 'inherit',
+  },
+  second: {
+    display: 'block',
+    marginTop: 10,
+    padding: '13px 20px',
+    borderRadius: 12,
+    border: '1px solid rgba(246,241,232,0.22)',
+    color: INK,
+    fontSize: 15,
+    fontWeight: 600,
+    textAlign: 'center',
+    textDecoration: 'none',
   },
   error: { margin: '10px 0 0', fontSize: 14, color: '#F09595' },
   notice: {
