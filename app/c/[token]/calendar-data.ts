@@ -1,8 +1,8 @@
 /**
  * Data for the calendar page (/c/[token]) — what "Send my calendar" in
  * the app texts out. A friend opens it, sees when the sender is open,
- * and asks for a time. No account, and nothing is booked until the
- * sender confirms it in the app.
+ * and picks a time. No account. A pick books the plan at once, and the
+ * page hands them the time for their own calendar.
  */
 
 import { API_URL } from '@/app/api-url';
@@ -28,8 +28,12 @@ export interface MyAsk {
   slot: string;
   day: string;
   block: Block;
-  status: 'pending' | 'confirming' | 'confirmed' | 'declined' | null;
+  status: 'pending' | 'confirming' | 'confirmed' | 'declined' | 'cancelled' | null;
   invite_token: string | null;
+  /** Set once it's booked: when the plan is, for their calendar. */
+  start_minute?: number | null;
+  duration_minutes?: number | null;
+  tz?: string | null;
 }
 
 export interface CalendarPage {
@@ -133,4 +137,44 @@ export function stateWords(s: Slot): string {
     return `Open after ${clock(s.start_minute)}`;
   }
   return 'Open';
+}
+
+/** Where the plan is, as the two calendar links need it. */
+export function calendarLinks(
+  token: string,
+  ask: MyAsk,
+  withName: string,
+): { file: string; google: string } | null {
+  if (ask.start_minute == null) return null;
+  const length = ask.duration_minutes || 120;
+  const q = new URLSearchParams({
+    day: ask.day,
+    start: `${ask.start_minute}`,
+    dur: `${length}`,
+    with: withName,
+    id: ask.id,
+  });
+  if (ask.tz) q.set('tz', ask.tz);
+  if (ask.invite_token) q.set('plan', ask.invite_token);
+
+  // Google takes a wall-clock time and the zone it's in.
+  const [y, m, d] = ask.day.split('-').map(Number);
+  const stamp = (minute: number) => {
+    const at = new Date(Date.UTC(y, m - 1, d, 0, minute));
+    const two = (n: number) => `${n}`.padStart(2, '0');
+    return (
+      `${at.getUTCFullYear()}${two(at.getUTCMonth() + 1)}${two(at.getUTCDate())}` +
+      `T${two(at.getUTCHours())}${two(at.getUTCMinutes())}00`
+    );
+  };
+  const g = new URLSearchParams({
+    action: 'TEMPLATE',
+    text: `With ${withName}`,
+    dates: `${stamp(ask.start_minute)}/${stamp(ask.start_minute + length)}`,
+  });
+  if (ask.tz) g.set('ctz', ask.tz);
+  return {
+    file: `/c/${encodeURIComponent(token)}/ics?${q}`,
+    google: `https://calendar.google.com/calendar/render?${g}`,
+  };
 }
