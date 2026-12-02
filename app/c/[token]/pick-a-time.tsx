@@ -113,6 +113,8 @@ export function PickATime({ token }: { token: string }) {
             today: now.today,
             minute: now.minute,
             tz: zone(),
+            // The ask this browser already made on this link, if any.
+            ...(askId.current ? { mine: askId.current } : {}),
           }),
         },
       );

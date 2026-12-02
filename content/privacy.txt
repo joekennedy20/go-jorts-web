@@ -40,7 +40,7 @@ Location sharing is user-controlled. You can disable it at any time from Profile
 
 C. Contacts
 
-With your permission, the App accesses your device's contact list to help you find friends who already have Jorts accounts. Contacts are processed locally on your device only — we do not upload, store, or transmit your contact list to our servers. We perform matching client-side against the existing Jorts user base.
+With your permission, the App accesses your device's contact list to help you find friends who already have Jorts accounts. To do that, the App sends the email addresses in your contacts to our servers. We match them against existing Jorts accounts and do not store them. Phone numbers and names from your contacts are not sent for matching. When you pick someone from your contacts to text, that happens on your phone.
 
 D. Camera and Photos
 
@@ -274,30 +274,3 @@ If you have questions, concerns, or requests regarding this Privacy Policy or ou
 If You Know You Know, Inc.
 Charlotte, North Carolina
 Email: legal@jortsapp.com
-
-Apple App Store — Privacy Nutrition Label Reference
-
-This section is for internal use in completing the App Store Connect privacy questionnaire and is not displayed to end users.
-
-Data Used to Track You: None
-
-Data Linked to You:
-• Contact Info — Name, Email Address
-• Location — Precise Location (foreground only)
-• Photos or Videos — Photos (user-uploaded)
-• User Content — Messages (Group Hang chat), Other User Content (vibe status, Fit Check, Heading Home / Home Safe, Instagram handle, shareable invite tokens)
-• Identifiers — Sign-in provider user ID, Firebase Cloud Messaging device token, Airbridge device install identifier
-
-Data Not Linked to You:
-• Diagnostics — Crash Data, Performance Data
-
-Third-Party SDKs and Service Providers (declare in App Store Connect):
-• Google Sign-In (authentication)
-• Sign in with Apple (authentication, Apple-native — typically excluded from third-party SDK list)
-• Firebase Cloud Messaging (push notifications)
-• Google Maps SDK via react-native-maps (map tile rendering)
-• Airbridge (deep-link attribution)
-• MongoDB Atlas (data processor)
-• Neo4j Aura (data processor)
-• Google Cloud Run, Cloud Storage, Cloud Logging, Cloud Monitoring, Cloud Trace, Cloud Scheduler (data processors)
-• Vercel (web hosting for jortsapp.com)
