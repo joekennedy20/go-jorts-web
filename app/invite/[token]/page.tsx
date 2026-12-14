@@ -901,6 +901,7 @@ export default async function InvitePage({
             planTime={invite.plan.time}
             planLocation={invite.plan.location}
             guestNames={peopleInTheChat(invite.plan)}
+            moving={invite.plan.moving}
           />
         </HostCard>
       </Scene>
@@ -965,6 +966,7 @@ export default async function InvitePage({
             planTime={resolved.plan.time}
             planLocation={resolved.plan.location}
             guestNames={peopleInTheChat(resolved.plan)}
+            moving={resolved.plan.moving}
           />
         </HostCard>
       </Scene>
