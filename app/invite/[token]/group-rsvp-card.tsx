@@ -42,10 +42,8 @@ interface GroupRSVPCardProps {
   planDay: string;
   planTime: string | null;
   planLocation: string | null;
-  /** First names already confirmed — names who's waiting in the chat. */
-  guestNames?: string[];
   /** Who has set off or arrived — the day-of pitch. */
-  moving?: { here: string[]; on_the_way: string[] } | null;
+  moving?: { here: number; on_the_way: number } | null;
   /** Slim variant for the card-hero tab — inline name row, single-row buttons. */
   compact?: boolean;
 }
@@ -56,7 +54,6 @@ export function GroupRSVPCard({
   planDay,
   planTime,
   planLocation,
-  guestNames,
   moving,
   compact,
 }: GroupRSVPCardProps) {
@@ -256,7 +253,7 @@ export function GroupRSVPCard({
                 still the loop that brings the next friend to this page,
                 so it stays prominent, just no longer the filled button
                 competing with the one action this guest hasn't taken. */}
-            <GetTheApp token={token} guests={guestNames} day={planDay} time={planTime} moving={moving} />
+            <GetTheApp token={token} day={planDay} time={planTime} moving={moving} />
             <button
               onClick={() =>
                 shareToThread(

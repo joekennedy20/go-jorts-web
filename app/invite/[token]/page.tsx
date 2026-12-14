@@ -18,7 +18,6 @@ import {
   getContactInvite,
   formatDay,
   getPlanSummary,
-  attendanceText,
   type PlanSummary,
   type PlanGuest,
 } from './invite-data';
@@ -68,7 +67,10 @@ export async function generateMetadata({
     ? [plan.time, plan.location].filter(Boolean).join(' · ')
     : null;
   const hosted = plan?.host?.name ? `hosted by ${plan.host.name}` : null;
-  const attendance = plan ? attendanceText(plan.confirmed_names) : null;
+  // How many, not who — the names are what the app is for.
+  // Same number the card shows (guests, host not counted).
+  const going = plan?.guests?.length ?? 0;
+  const attendance = going > 0 ? `${going} ${going === 1 ? 'is' : 'are'} in` : null;
   const description =
     [hosted, detail, attendance].filter(Boolean).join(' — ') || 'Tap to RSVP.';
 
@@ -597,8 +599,8 @@ function HostCard({
   // While the group is picking, the day the plan is parked on is not
   // the night — don't print it as if it were.
   const choosing = plan.options?.status === 'open';
-  const shown = guests.slice(0, 5);
-  const overflow = guests.length - shown.length;
+  // The API sends at most 12 guests; past that the honest number is "12+".
+  const inCount = guests.length >= 12 ? '12+' : String(guests.length);
   const invited = plan.invited_count ?? 0;
 
   return (
@@ -678,25 +680,24 @@ function HostCard({
       {/* The RSVP flow (idle / confirmed / name entry) renders here */}
       {children}
 
-      {(shown.length > 0 || invited > 0) && (
+      {(guests.length > 0 || invited > 0) && (
         <>
           <div className="mt-5 h-px" style={{ backgroundColor: 'var(--hair)' }} />
           <p className="mt-4 text-[10px] font-bold uppercase tracking-[0.22em]" style={{ color: 'var(--sub)' }}>
             {host?.name ? `Invited by ${host.name}` : 'The group'}
           </p>
-          <div className="mt-2.5 flex items-center">
-            <div className="flex items-center -space-x-2">
-              {shown.map((g, i) => (
-                <GuestAvatar key={`${g.name}-${i}`} guest={g} size={30} />
-              ))}
-              {overflow > 0 && (
-                <span
-                  className="flex h-[30px] w-[30px] flex-none items-center justify-center rounded-full text-[11px] font-bold"
-                  style={{ backgroundColor: 'var(--accent-soft)', color: 'var(--ink)', boxShadow: '0 0 0 2px var(--card)' }}
-                >
-                  +{overflow}
-                </span>
-              )}
+          {/* Counts, not faces (Joe, Dec 14): who else is going is the
+              thing a guest most wants to know, so it is what the app is
+              for. The page says how many; the bottom bar says where to
+              see who. */}
+          <div className="mt-2.5 flex items-end">
+            <div className="leading-none">
+              <span className="block text-[26px] font-extrabold" style={{ color: 'var(--ink)' }}>
+                {inCount}
+              </span>
+              <span className="text-[9px] font-bold uppercase tracking-[0.2em]" style={{ color: 'var(--sub)' }}>
+                in so far
+              </span>
             </div>
             {invited > 0 && (
               <div className="ml-auto text-right leading-none">
@@ -712,7 +713,7 @@ function HostCard({
         </>
       )}
 
-      <div className="mt-5 flex items-center border-t pt-4" style={{ borderColor: 'var(--hair)' }}>
+      <div className="jorts-footer mt-5 flex items-center border-t pt-4" style={{ borderColor: 'var(--hair)' }}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           src="/jorts-logo.png"
@@ -817,31 +818,13 @@ function CardHero({
   );
 }
 
-/**
- * First names of the people already on this plan — the host, then
- * whoever has said yes. Used to tell a guest who just RSVP'd exactly
- * who is waiting on the other side of the download.
- *
- * Host leads because they're the reason this person is here at all.
- * Deduped case-insensitively so a host who also appears in the guest
- * list isn't counted twice.
- */
-function peopleInTheChat(plan: PlanSummary): string[] {
-  const names = [
-    ...(plan.host?.name ? [plan.host.name] : []),
-    ...(plan.guests ?? []).map((g) => g.name),
-  ];
-  const seen = new Set<string>();
-  const out: string[] = [];
-  for (const full of names) {
-    const first = (full ?? '').trim().split(/\s+/)[0];
-    if (!first) continue;
-    const key = first.toLowerCase();
-    if (seen.has(key)) continue;
-    seen.add(key);
-    out.push(first);
-  }
-  return out;
+/** How many have arrived / set off. Counts only: the names never
+ *  leave the server, so the page can't show what the app is for. */
+function movingCounts(plan: PlanSummary): { here: number; on_the_way: number } {
+  return {
+    here: plan.moving?.here?.length ?? 0,
+    on_the_way: plan.moving?.on_the_way?.length ?? 0,
+  };
 }
 
 function InvalidInvite() {
@@ -898,8 +881,7 @@ export default async function InvitePage({
             planDay={invite.plan.day}
             planTime={invite.plan.time}
             planLocation={invite.plan.location}
-            guestNames={peopleInTheChat(invite.plan)}
-            moving={invite.plan.moving}
+            moving={movingCounts(invite.plan)}
           />
         </HostCard>
       </Scene>
@@ -964,8 +946,7 @@ export default async function InvitePage({
             planDay={resolved.plan.day}
             planTime={resolved.plan.time}
             planLocation={resolved.plan.location}
-            guestNames={peopleInTheChat(resolved.plan)}
-            moving={resolved.plan.moving}
+            moving={movingCounts(resolved.plan)}
           />
         </HostCard>
       </Scene>

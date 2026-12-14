@@ -33,30 +33,25 @@ const APP_STORE_URL = 'https://apps.apple.com/app/id6759267210';
 interface GetTheAppProps {
   /** Invite token — scopes the recorded tap to this plan. */
   token: string;
-  /** First names of people already confirmed, host included. */
-  guests?: string[];
   /** Which placement this is, for the funnel breakdown. */
   source?: string;
   /** Plan day (YYYY-MM-DD) and free-text time — decide "is it today". */
   day?: string;
   time?: string | null;
-  /** First names who have set off or arrived. */
-  moving?: { here: string[]; on_the_way: string[] } | null;
+  /** How many have set off or arrived. */
+  moving?: { here: number; on_the_way: number } | null;
 }
 
 interface Pitch {
   headline: string;
-  sub: string;
-  button: string;
+  /** The line on the bar under it. */
+  line: string;
 }
 
-/** "Sam is here" / "Sam and Kate are on the way" / "4 are here" */
-function movingPart(names: string[], what: string): string | null {
-  const n = names.map((x) => x.trim()).filter(Boolean);
-  if (n.length === 0) return null;
-  if (n.length === 1) return `${n[0]} is ${what}`;
-  if (n.length === 2) return `${n[0]} and ${n[1]} are ${what}`;
-  return `${n.length} are ${what}`;
+/** "1 person is here" / "3 people are on the way" */
+function movingPart(n: number, what: string): string | null {
+  if (!n || n < 1) return null;
+  return n === 1 ? `1 person is ${what}` : `${n} people are ${what}`;
 }
 
 /**
@@ -76,14 +71,13 @@ export function dayOfPitch(
   if (now.getFullYear() !== y || now.getMonth() + 1 !== mo || now.getDate() !== d) return null;
 
   const parts = [
-    movingPart(moving?.here ?? [], 'here'),
-    movingPart(moving?.on_the_way ?? [], 'on the way'),
+    movingPart(moving?.here ?? 0, 'here'),
+    movingPart(moving?.on_the_way ?? 0, 'on the way'),
   ].filter(Boolean);
   if (parts.length > 0) {
     return {
       headline: parts.join(' · '),
-      sub: 'Get Jorts to see everyone on the live map — and tell them when you set off.',
-      button: 'See the live map — get Jorts',
+      line: 'Get Jorts to see who they are',
     };
   }
 
@@ -101,8 +95,7 @@ export function dayOfPitch(
   }
   return {
     headline,
-    sub: 'Get Jorts to see when people set off and where they are on the live map.',
-    button: 'Get Jorts — free',
+    line: 'Get Jorts to see who else is in',
   };
 }
 
@@ -127,15 +120,26 @@ function recordAppTap(token: string, source: string) {
  * the guest can see a few faces and a count on this page — who else is
  * coming is the thing they'd open an app to find out.
  */
-export function FooterGetJorts({ token }: { token: string }) {
+export function FooterGetJorts({
+  token,
+  line = 'Get Jorts to see who else is in',
+  source = 'footer',
+  className = 'ml-auto text-right text-[13px]',
+}: {
+  token: string;
+  line?: string;
+  source?: string;
+  /** Layout + size; the bottom bar's by default. */
+  className?: string;
+}) {
   return (
     <a
       href={APP_STORE_URL}
-      onClick={() => recordAppTap(token, 'footer')}
-      className="ml-auto text-right text-[13px] font-bold underline-offset-2 active:opacity-70"
+      onClick={() => recordAppTap(token, source)}
+      className={`${className} font-bold underline-offset-2 active:opacity-70`}
       style={{ color: 'var(--accent, #E8A020)' }}
     >
-      Get Jorts to see who else is in &rarr;
+      {line} &rarr;
     </a>
   );
 }
@@ -158,48 +162,35 @@ export function GetTheApp({
   const pitch = now ? dayOfPitch(now, day, time, moving) : null;
   const tapSource = pitch ? `${source}_day_of` : source;
 
-  const recordTap = () => recordAppTap(token, tapSource);
-
   // Any other day there is no news to lead with, and the page's bottom
   // bar already carries the one quiet line ("see who else is in").
   if (!pitch) return null;
 
+  // Day of the plan: the news, and the bar moved up to sit right under
+  // it (Joe, Dec 14) — no button. The card's own bottom bar steps aside
+  // so the page still asks once.
   return (
     <div
       className="mt-5 w-full border-t pt-4"
       style={{ borderColor: 'var(--hair, rgba(255,255,255,0.12))' }}
     >
+      <style>{'.jorts-footer{display:none}'}</style>
       <p className="text-center text-[15px] font-bold" style={{ color: 'var(--ink, #fff)' }}>
         {pitch.headline}
       </p>
-      <p
-        className="mt-1 text-center text-[13px] leading-snug"
-        style={{ color: 'var(--sub, rgba(255,255,255,0.55))' }}
-      >
-        {pitch.sub}
-      </p>
-      <a
-        href={APP_STORE_URL}
-        onClick={recordTap}
-        className={`mt-3 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl px-3 py-2 text-center text-[14px] font-bold leading-tight transition-opacity active:opacity-80`}
-        style={{
-          backgroundColor: 'var(--accent, #E8A020)',
-          color: 'var(--on-accent, #fff)',
-        }}
-      >
-        {/* The logo as a mask, so it takes the button's own text colour
-            on every skin. */}
+      <div className="mt-2 flex items-center justify-center gap-2">
+        {/* The logo as a mask, so it takes the card's ink on every skin. */}
         <span
           aria-hidden
           className="h-8 w-8 flex-none"
           style={{
-            backgroundColor: 'currentColor',
+            backgroundColor: 'var(--ink, #fff)',
             WebkitMask: 'url(/jorts-logo.png) center / contain no-repeat',
             mask: 'url(/jorts-logo.png) center / contain no-repeat',
           }}
         />
-        {pitch.button}
-      </a>
+        <FooterGetJorts token={token} line={pitch.line} source={tapSource} className="text-[15px]" />
+      </div>
     </div>
   );
 }
