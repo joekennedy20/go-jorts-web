@@ -106,21 +106,8 @@ export function dayOfPitch(
   };
 }
 
-/** "Sofia's in the chat" / "Sofia and Kate are…" / "Sofia, Kate and 3 others are…" */
-function chatLine(guests: string[]): string {
-  const names = guests.map((n) => n.trim()).filter(Boolean);
-  if (names.length === 0) return 'The chat is in the app';
-  if (names.length === 1) return `${names[0]} is in the chat`;
-  if (names.length === 2) return `${names[0]} and ${names[1]} are in the chat`;
-  const rest = names.length - 2;
-  return `${names[0]}, ${names[1]} and ${rest} ${
-    rest === 1 ? 'other' : 'others'
-  } are in the chat`;
-}
-
 export function GetTheApp({
   token,
-  guests = [],
   source = 'rsvp_confirmed',
   day,
   time,
@@ -157,30 +144,46 @@ export function GetTheApp({
       className="mt-5 w-full border-t pt-4"
       style={{ borderColor: 'var(--hair, rgba(255,255,255,0.12))' }}
     >
-      <p
-        className="text-center text-[15px] font-bold"
-        style={{ color: 'var(--ink, #fff)' }}
-      >
-        {pitch ? pitch.headline : chatLine(guests)}
-      </p>
-      <p
-        className="mt-1 text-center text-[13px] leading-snug"
-        style={{ color: 'var(--sub, rgba(255,255,255,0.55))' }}
-      >
-        {pitch
-          ? pitch.sub
-          : 'Get Jorts to meet your friends in real life.'}
-      </p>
+      {/* Any other day there is no news to lead with, so the button
+          carries the whole pitch (Joe, Dec 14: "Joe is in the chat"
+          made no sense to someone without the app). */}
+      {pitch ? (
+        <>
+          <p
+            className="text-center text-[15px] font-bold"
+            style={{ color: 'var(--ink, #fff)' }}
+          >
+            {pitch.headline}
+          </p>
+          <p
+            className="mt-1 text-center text-[13px] leading-snug"
+            style={{ color: 'var(--sub, rgba(255,255,255,0.55))' }}
+          >
+            {pitch.sub}
+          </p>
+        </>
+      ) : null}
       <a
         href={APP_STORE_URL}
         onClick={recordTap}
-        className="mt-3 flex h-12 w-full items-center justify-center rounded-xl text-[15px] font-bold transition-opacity active:opacity-80"
+        className={`${pitch ? 'mt-3' : ''} flex min-h-12 w-full items-center justify-center gap-2 rounded-xl px-3 py-2 text-center text-[14px] font-bold leading-tight transition-opacity active:opacity-80`}
         style={{
           backgroundColor: 'var(--accent, #E8A020)',
           color: 'var(--on-accent, #fff)',
         }}
       >
-        {pitch ? pitch.button : 'Get Jorts — free'}
+        {/* The logo as a mask, so it takes the button's own text colour
+            on every skin. */}
+        <span
+          aria-hidden
+          className="h-8 w-8 flex-none"
+          style={{
+            backgroundColor: 'currentColor',
+            WebkitMask: 'url(/jorts-logo.png) center / contain no-repeat',
+            mask: 'url(/jorts-logo.png) center / contain no-repeat',
+          }}
+        />
+        {pitch ? pitch.button : 'Get Jorts to meet your friends in real life'}
       </a>
     </div>
   );
