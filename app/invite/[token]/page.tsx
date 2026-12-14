@@ -718,13 +718,6 @@ function HostCard({
             filter: skin.mode === 'dark' ? 'brightness(0) invert(0.92)' : 'none',
           }}
         />
-        <a
-          href={`https://apps.apple.com/app/id${APP_STORE_ID}`}
-          className="ml-auto text-[11px] font-bold"
-          style={{ color: 'var(--sub)' }}
-        >
-          Get the app &rarr;
-        </a>
       </div>
     </div>
   );
