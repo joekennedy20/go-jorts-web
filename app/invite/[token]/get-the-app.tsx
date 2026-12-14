@@ -106,6 +106,40 @@ export function dayOfPitch(
   };
 }
 
+/** Fire-and-forget: never block the navigation on our own telemetry.
+ *  keepalive so the request survives the page being replaced by the
+ *  App Store. */
+function recordAppTap(token: string, source: string) {
+  try {
+    fetch(`${API_URL}/v1/invites/${token}/app-taps`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ source }),
+      keepalive: true,
+    }).catch(() => {});
+  } catch {
+    /* no-op */
+  }
+}
+
+/**
+ * The bottom bar's line. Curiosity, not a feature list (Joe, Dec 14):
+ * the guest can see a few faces and a count on this page — who else is
+ * coming is the thing they'd open an app to find out.
+ */
+export function FooterGetJorts({ token }: { token: string }) {
+  return (
+    <a
+      href={APP_STORE_URL}
+      onClick={() => recordAppTap(token, 'footer')}
+      className="ml-auto text-right text-[13px] font-bold underline-offset-2 active:opacity-70"
+      style={{ color: 'var(--accent, #E8A020)' }}
+    >
+      Get Jorts to see who else is in &rarr;
+    </a>
+  );
+}
+
 export function GetTheApp({
   token,
   source = 'rsvp_confirmed',
@@ -124,49 +158,30 @@ export function GetTheApp({
   const pitch = now ? dayOfPitch(now, day, time, moving) : null;
   const tapSource = pitch ? `${source}_day_of` : source;
 
-  const recordTap = () => {
-    // Never block the navigation on our own telemetry. keepalive so
-    // the request survives the page being replaced by the App Store.
-    try {
-      fetch(`${API_URL}/v1/invites/${token}/app-taps`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ source: tapSource }),
-        keepalive: true,
-      }).catch(() => {});
-    } catch {
-      /* no-op */
-    }
-  };
+  const recordTap = () => recordAppTap(token, tapSource);
+
+  // Any other day there is no news to lead with, and the page's bottom
+  // bar already carries the one quiet line ("see who else is in").
+  if (!pitch) return null;
 
   return (
     <div
       className="mt-5 w-full border-t pt-4"
       style={{ borderColor: 'var(--hair, rgba(255,255,255,0.12))' }}
     >
-      {/* Any other day there is no news to lead with, so the button
-          carries the whole pitch (Joe, Dec 14: "Joe is in the chat"
-          made no sense to someone without the app). */}
-      {pitch ? (
-        <>
-          <p
-            className="text-center text-[15px] font-bold"
-            style={{ color: 'var(--ink, #fff)' }}
-          >
-            {pitch.headline}
-          </p>
-          <p
-            className="mt-1 text-center text-[13px] leading-snug"
-            style={{ color: 'var(--sub, rgba(255,255,255,0.55))' }}
-          >
-            {pitch.sub}
-          </p>
-        </>
-      ) : null}
+      <p className="text-center text-[15px] font-bold" style={{ color: 'var(--ink, #fff)' }}>
+        {pitch.headline}
+      </p>
+      <p
+        className="mt-1 text-center text-[13px] leading-snug"
+        style={{ color: 'var(--sub, rgba(255,255,255,0.55))' }}
+      >
+        {pitch.sub}
+      </p>
       <a
         href={APP_STORE_URL}
         onClick={recordTap}
-        className={`${pitch ? 'mt-3' : ''} flex min-h-12 w-full items-center justify-center gap-2 rounded-xl px-3 py-2 text-center text-[14px] font-bold leading-tight transition-opacity active:opacity-80`}
+        className={`mt-3 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl px-3 py-2 text-center text-[14px] font-bold leading-tight transition-opacity active:opacity-80`}
         style={{
           backgroundColor: 'var(--accent, #E8A020)',
           color: 'var(--on-accent, #fff)',
@@ -183,7 +198,7 @@ export function GetTheApp({
             mask: 'url(/jorts-logo.png) center / contain no-repeat',
           }}
         />
-        {pitch ? pitch.button : 'Get Jorts to meet your friends in real life'}
+        {pitch.button}
       </a>
     </div>
   );

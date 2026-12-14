@@ -12,6 +12,7 @@ import { RSVPCard } from './rsvp-card';
 import { GroupRSVPCard } from './group-rsvp-card';
 import { PlanOptionsPicker } from './plan-options';
 import { LivePlan } from './live-plan';
+import { FooterGetJorts } from './get-the-app';
 import {
   resolveToken,
   getContactInvite,
@@ -581,9 +582,12 @@ function HostCard({
   skin,
   children,
   liveExtras,
+  token,
 }: {
   plan: PlanSummary;
   skin: Skin;
+  /** Invite token — when given, the bottom bar links to the app. */
+  token?: string;
   children: React.ReactNode;
   /** Live Plan block (change trail + editor) — under the date/place rows. */
   liveExtras?: React.ReactNode;
@@ -718,6 +722,7 @@ function HostCard({
             filter: skin.mode === 'dark' ? 'brightness(0) invert(0.92)' : 'none',
           }}
         />
+        {token ? <FooterGetJorts token={token} /> : null}
       </div>
     </div>
   );
@@ -884,7 +889,7 @@ export default async function InvitePage({
     // showed the poster small with a slim tab and buried the RSVP.
     return (
       <Scene skin={skin} photo={invite.plan.photo} photos={invite.plan.photos} card={invite.plan.card} day={invite.plan.day}>
-        <HostCard plan={invite.plan} skin={skin}>
+        <HostCard plan={invite.plan} skin={skin} token={params.token}>
           <RSVPCard
             token={params.token}
             contactName={invite.contact_name}
@@ -930,7 +935,7 @@ export default async function InvitePage({
       // is no night to say yes to until the host locks one in.
       return (
         <Scene skin={skin} photo={resolved.plan.photo} photos={resolved.plan.photos} card={resolved.plan.card} day={resolved.plan.day}>
-          <HostCard plan={resolved.plan} skin={skin}>
+          <HostCard plan={resolved.plan} skin={skin} token={params.token}>
             <PlanOptionsPicker token={params.token} planName={resolved.plan.name} options={options} />
           </HostCard>
         </Scene>
@@ -941,6 +946,7 @@ export default async function InvitePage({
         <HostCard
           plan={resolved.plan}
           skin={skin}
+          token={params.token}
           liveExtras={
             <LivePlan
               token={params.token}
