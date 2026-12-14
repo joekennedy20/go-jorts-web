@@ -15,6 +15,27 @@ const CONFIRM_MSG: Record<RSVPStatus, string> = {
   no: "No worries, we'll miss you",
 };
 
+/** This browser's answer to this invite — only so a return visit can
+ *  show it. The server's copy is the real one. */
+const answerKey = (token: string) => `jorts.rsvp.${token}`;
+
+function loadAnswer(token: string): RSVPStatus | null {
+  try {
+    const v = localStorage.getItem(answerKey(token));
+    return v === 'in' || v === 'maybe' || v === 'no' ? v : null;
+  } catch {
+    return null;
+  }
+}
+
+function saveAnswer(token: string, status: RSVPStatus) {
+  try {
+    localStorage.setItem(answerKey(token), status);
+  } catch {
+    /* private mode — they'll just see the form again */
+  }
+}
+
 interface GroupRSVPCardProps {
   token: string;
   planName: string;
@@ -23,6 +44,8 @@ interface GroupRSVPCardProps {
   planLocation: string | null;
   /** First names already confirmed — names who's waiting in the chat. */
   guestNames?: string[];
+  /** Who has set off or arrived — the day-of pitch. */
+  moving?: { here: string[]; on_the_way: string[] } | null;
   /** Slim variant for the card-hero tab — inline name row, single-row buttons. */
   compact?: boolean;
 }
@@ -34,6 +57,7 @@ export function GroupRSVPCard({
   planTime,
   planLocation,
   guestNames,
+  moving,
   compact,
 }: GroupRSVPCardProps) {
   const [step, setStep] = useState<'name' | 'rsvp' | 'submitting' | 'confirmed'>('name');
@@ -44,7 +68,15 @@ export function GroupRSVPCard({
   // RSVP'd earlier shouldn't have to retype who they are.
   useEffect(() => {
     setName((n) => n || loadGuestName());
-  }, []);
+    // Someone who already answered and comes back — from the thread, or
+    // from the link in their calendar on the night — sees their answer
+    // and what's happening, not the name form again.
+    const answered = loadAnswer(token);
+    if (answered) {
+      setConfirmedStatus(answered);
+      setStep('confirmed');
+    }
+  }, [token]);
 
   const handleContinue = () => {
     if (name.trim().length >= 2) {
@@ -64,6 +96,7 @@ export function GroupRSVPCard({
       if (!res.ok) throw new Error('Failed');
       setConfirmedStatus(status);
       setStep('confirmed');
+      saveAnswer(token, status);
     } catch {
       setStep('rsvp');
     }
@@ -223,7 +256,7 @@ export function GroupRSVPCard({
                 still the loop that brings the next friend to this page,
                 so it stays prominent, just no longer the filled button
                 competing with the one action this guest hasn't taken. */}
-            <GetTheApp token={token} guests={guestNames} />
+            <GetTheApp token={token} guests={guestNames} day={planDay} time={planTime} moving={moving} />
             <button
               onClick={() =>
                 shareToThread(
@@ -243,6 +276,13 @@ export function GroupRSVPCard({
             />
           </>
         )}
+        <button
+          onClick={() => setStep(name.trim().length >= 2 ? 'rsvp' : 'name')}
+          className="mt-4 text-[13px] underline underline-offset-2"
+          style={{ color: 'var(--sub, rgba(255,255,255,0.4))' }}
+        >
+          tap to change your answer
+        </button>
       </div>
     );
   }

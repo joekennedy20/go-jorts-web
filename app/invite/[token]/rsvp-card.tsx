@@ -16,6 +16,8 @@ interface RSVPCardProps {
   planLocation: string | null;
   /** First names already confirmed — names who's waiting in the chat. */
   guestNames?: string[];
+  /** Who has set off or arrived — the day-of pitch. */
+  moving?: { here: string[]; on_the_way: string[] } | null;
   /** Slim variant for the card-hero tab — single-row buttons, no labels. */
   compact?: boolean;
 }
@@ -37,6 +39,7 @@ export function RSVPCard({
   planTime,
   planLocation,
   guestNames,
+  moving,
   compact,
 }: RSVPCardProps) {
   const [state, setState] = useState<'idle' | 'submitting' | 'confirmed'>(
@@ -84,7 +87,7 @@ export function RSVPCard({
           <>
             {/* The download leads: they just said yes to a real plan,
                 and everything that happens next happens in the app. */}
-            <GetTheApp token={token} guests={guestNames} />
+            <GetTheApp token={token} guests={guestNames} day={planDay} time={planTime} moving={moving} />
             <AddToCalendar
               planName={planName}
               day={planDay}

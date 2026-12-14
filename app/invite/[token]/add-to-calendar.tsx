@@ -15,6 +15,10 @@ import { useState } from 'react';
  * beats a wrong one. Times are written as floating local (no TZID):
  * "8pm Friday" means 8pm on the reader's clock, matching how the
  * invite reads.
+ *
+ * The entry carries the plan's link (notes + URL field). Without it the
+ * calendar copy was a dead end: the one thing still on the guest's
+ * phone on the night had no way back to the plan or its changes.
  */
 
 interface AddToCalendarProps {
@@ -24,10 +28,26 @@ interface AddToCalendarProps {
   location: string | null;
 }
 
+/** The props plus this page's own address, read at tap time. */
+type CalendarEntry = AddToCalendarProps & { url: string };
+
+/** This invite's address without query or hash — what goes in the entry. */
+function pageUrl(): string {
+  return `${window.location.origin}${window.location.pathname}`;
+}
+
+/** The notes line that leads back here. */
+function notes(time: string | null, timed: boolean, url: string): string {
+  const lines: string[] = [];
+  if (time && !timed) lines.push(`Time: ${time}`);
+  if (url) lines.push(`Who's in and any changes: ${url}`);
+  return lines.join('\n');
+}
+
 const DEFAULT_DURATION_HOURS = 3;
 
 /** "8pm" / "8:30 PM" / "20:00" → [hour, minute]; null when unparseable. */
-function parseTime(raw: string): [number, number] | null {
+export function parseTime(raw: string): [number, number] | null {
   const m = raw.match(/(\d{1,2})(?::(\d{2}))?\s*(am|pm|a\.m\.|p\.m\.)?/i);
   if (!m) return null;
   let hour = parseInt(m[1], 10);
@@ -56,7 +76,7 @@ function esc(s: string): string {
   return s.replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\n/g, '\\n');
 }
 
-function buildIcs({ planName, day, time, location }: AddToCalendarProps): string {
+function buildIcs({ planName, day, time, location, url }: CalendarEntry): string {
   const [y, mo, d] = day.split('-').map(Number);
   const parsed = time ? parseTime(time) : null;
 
@@ -79,9 +99,11 @@ function buildIcs({ planName, day, time, location }: AddToCalendarProps): string
       `DTSTART;VALUE=DATE:${y}${pad(mo)}${pad(d)}`,
       `DTEND;VALUE=DATE:${next.getFullYear()}${pad(next.getMonth() + 1)}${pad(next.getDate())}`,
     );
-    if (time) lines.push(`DESCRIPTION:${esc(`Time: ${time}`)}`);
   }
 
+  const description = notes(time, !!parsed, url);
+  if (description) lines.push(`DESCRIPTION:${esc(description)}`);
+  if (url) lines.push(`URL:${url}`);
   if (location) lines.push(`LOCATION:${esc(location)}`);
   lines.push('END:VEVENT', 'END:VCALENDAR');
   return lines.join('\r\n');
@@ -91,7 +113,7 @@ function buildIcs({ planName, day, time, location }: AddToCalendarProps): string
  *  signed in to Google — unlike an .ics download, it visibly DOES
  *  something. Times are floating, like the .ics: Google reads them in the
  *  viewer's own timezone. */
-function googleUrl({ planName, day, time, location }: AddToCalendarProps): string {
+function googleUrl({ planName, day, time, location, url }: CalendarEntry): string {
   const [y, mo, d] = day.split('-').map(Number);
   const parsed = time ? parseTime(time) : null;
   let dates: string;
@@ -105,7 +127,8 @@ function googleUrl({ planName, day, time, location }: AddToCalendarProps): strin
   }
   const q = new URLSearchParams({ action: 'TEMPLATE', text: planName, dates });
   if (location) q.set('location', location);
-  if (time && !parsed) q.set('details', `Time: ${time}`);
+  const details = notes(time, !!parsed, url);
+  if (details) q.set('details', details);
   return `https://calendar.google.com/calendar/render?${q.toString()}`;
 }
 
@@ -117,7 +140,7 @@ export function AddToCalendar(props: AddToCalendarProps) {
   const [saved, setSaved] = useState(false);
 
   const download = () => {
-    const blob = new Blob([buildIcs(props)], { type: 'text/calendar;charset=utf-8' });
+    const blob = new Blob([buildIcs({ ...props, url: pageUrl() })], { type: 'text/calendar;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
@@ -168,7 +191,8 @@ export function AddToCalendar(props: AddToCalendarProps) {
         <button type="button" onClick={download} style={option}>
           Apple Calendar / Outlook
         </button>
-        <a href={googleUrl(props)} target="_blank" rel="noopener noreferrer" style={option}>
+        {/* Only rendered once opened by a tap, so window is there. */}
+        <a href={googleUrl({ ...props, url: pageUrl() })} target="_blank" rel="noopener noreferrer" style={option}>
           Google Calendar
         </a>
         {saved ? (

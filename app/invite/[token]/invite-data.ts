@@ -76,6 +76,8 @@ export interface PlanSummary {
   host?: PlanHost | null;
   guests?: PlanGuest[];
   invited_count?: number;
+  /** First names of people who have set off or arrived (day-of only). */
+  moving?: { here: string[]; on_the_way: string[] } | null;
   // Composer style key ("cocktail", "girldinner", ...) — skins the page
   // to match the invite card the host designed. Missing/unknown = default.
   style?: string | null;
