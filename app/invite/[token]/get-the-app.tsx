@@ -169,7 +169,7 @@ export function GetTheApp({
       >
         {pitch
           ? pitch.sub
-          : 'Jorts is the app for making plans with friends — see who\u2019s free, pick a time, and keep up with the group chat.'}
+          : 'Get Jorts to meet your friends in real life.'}
       </p>
       <a
         href={APP_STORE_URL}
