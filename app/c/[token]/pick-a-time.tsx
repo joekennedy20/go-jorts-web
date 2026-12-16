@@ -372,14 +372,20 @@ function Shell({
   return (
     <main style={styles.page}>
       <div style={styles.column}>
-        {/* The one ask for the app, first thing on the page and in the
-            invite page's shape: outlined, with the logo (Joe, Dec 16:
-            "make the get the app portion more visible - put it at the
-            top"). It was a grey line under the last row. */}
-        <a href={APP_STORE_URL} style={styles.getApp}>
+        {/* The line about the app, first thing on the page with the
+            logo beside it (Joe, Dec 16: "keep the copy we had but just
+            put it at the top with the jorts logo; don't put a button
+            around it"). It was a grey line under the last row. */}
+        <p style={styles.getApp}>
           <span aria-hidden style={styles.getAppLogo} />
-          <span>Get Jorts to see when your friends are free &rarr;</span>
-        </a>
+          <span>
+            Sent from Jorts, where friends see when each other is free.{' '}
+            <a href={APP_STORE_URL} style={styles.getAppLink}>
+              Get the app
+            </a>
+            .
+          </span>
+        </p>
         <div style={styles.card}>
           <div style={styles.head}>
             {picture ? (
@@ -533,23 +539,16 @@ const styles: Record<string, React.CSSProperties> = {
   getApp: {
     display: 'flex',
     alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    marginBottom: 12,
-    padding: '10px 12px',
-    borderRadius: 12,
-    border: '1.5px solid #F4B941',
-    color: '#F4B941',
+    gap: 10,
+    margin: '0 4px 14px',
     fontSize: 14,
-    fontWeight: 700,
-    lineHeight: 1.35,
-    textAlign: 'center',
-    textDecoration: 'none',
-    boxSizing: 'border-box',
+    lineHeight: 1.4,
+    color: 'rgba(246,241,232,0.8)',
   },
+  getAppLink: { color: '#F4B941', fontWeight: 700 },
   getAppLogo: {
-    width: 28,
-    height: 28,
+    width: 34,
+    height: 34,
     flex: 'none',
     backgroundColor: '#F4B941',
     WebkitMask: 'url(/jorts-logo.png) center / contain no-repeat',
