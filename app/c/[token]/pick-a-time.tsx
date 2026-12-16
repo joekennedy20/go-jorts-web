@@ -296,13 +296,6 @@ export function PickATime({ token }: { token: string }) {
 
       {!pickedSlot && error ? <p style={styles.error}>{error}</p> : null}
 
-      <p style={styles.footnote}>
-        Sent from Jorts, where friends see when each other is free.{' '}
-        <a href={APP_STORE_URL} style={styles.footLink}>
-          Get the app
-        </a>
-        .
-      </p>
     </Shell>
   );
 }
@@ -379,6 +372,20 @@ function Shell({
   return (
     <main style={styles.page}>
       <div style={styles.column}>
+        {/* The line about the app, first thing on the page with the
+            logo beside it (Joe, Dec 16: "keep the copy we had but just
+            put it at the top with the jorts logo; don't put a button
+            around it"). It was a grey line under the last row. */}
+        <p style={styles.getApp}>
+          <span aria-hidden style={styles.getAppLogo} />
+          <span>
+            Sent from Jorts, where friends see when each other is free.{' '}
+            <a href={APP_STORE_URL} style={styles.getAppLink}>
+              Get the app
+            </a>
+            .
+          </span>
+        </p>
         <div style={styles.card}>
           <div style={styles.head}>
             {picture ? (
@@ -529,12 +536,22 @@ const styles: Record<string, React.CSSProperties> = {
     cursor: 'pointer',
     fontFamily: 'inherit',
   },
-  footnote: {
-    margin: '20px 0 0',
-    fontSize: 12.5,
-    lineHeight: 1.5,
-    color: 'rgba(246,241,232,0.5)',
-    textAlign: 'center',
+  getApp: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: 10,
+    margin: '0 4px 14px',
+    fontSize: 14,
+    lineHeight: 1.4,
+    color: 'rgba(246,241,232,0.8)',
   },
-  footLink: { color: 'rgba(246,241,232,0.8)' },
+  getAppLink: { color: '#F4B941', fontWeight: 700 },
+  getAppLogo: {
+    width: 34,
+    height: 34,
+    flex: 'none',
+    backgroundColor: '#F4B941',
+    WebkitMask: 'url(/jorts-logo.png) center / contain no-repeat',
+    mask: 'url(/jorts-logo.png) center / contain no-repeat',
+  },
 };
