@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { AddToCalendar } from './add-to-calendar';
 import { GetTheApp } from './get-the-app';
-import { loadGuestName, saveGuestName, shareToThread } from './live-plan';
+import { loadGuestName, saveGuestName } from './live-plan';
 
 import { API_URL } from '@/app/api-url';
 
@@ -248,23 +248,10 @@ export function GroupRSVPCard({
         </p>
         {confirmedStatus !== 'no' && (
           <>
-            {/* The download leads — everything that happens between now
-                and the plan happens in the app. The echo below it is
-                still the loop that brings the next friend to this page,
-                so it stays prominent, just no longer the filled button
-                competing with the one action this guest hasn't taken. */}
+            {/* The one ask after a yes: get the app to see who's going
+                and message the group. "Text the group you're in" used
+                to sit under it and was removed (Joe, Dec 16). */}
             <GetTheApp token={token} day={planDay} time={planTime} moving={moving} />
-            <button
-              onClick={() =>
-                shareToThread(
-                  `🎉 ${name.split(' ')[0] || 'I'}${name ? ' is' : "'m"} in for ${planName} — everything's here: ${window.location.href}`
-                )
-              }
-              className="mt-2.5 h-11 w-full rounded-xl border-[1.5px] font-bold text-[14px] active:opacity-80 transition-opacity"
-              style={{ borderColor: 'var(--accent, #E8A020)', color: 'var(--accent, #E8A020)' }}
-            >
-              📣 Text the group you&apos;re in
-            </button>
             <AddToCalendar
               planName={planName}
               day={planDay}

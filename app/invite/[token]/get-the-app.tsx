@@ -162,9 +162,38 @@ export function GetTheApp({
   const pitch = now ? dayOfPitch(now, day, time, moving) : null;
   const tapSource = pitch ? `${source}_day_of` : source;
 
-  // Any other day there is no news to lead with, and the page's bottom
-  // bar already carries the one quiet line ("see who else is in").
-  if (!pitch) return null;
+  // Before the clock is read we don't know which of the two to show.
+  if (!now) return null;
+
+  // Any other day there is no news to lead with. This sits where
+  // "Text the group you're in" used to (Joe, Dec 16): the guest has
+  // just said yes, and what the app adds is who else did and a way to
+  // talk to them. The card's bottom bar steps aside so the page still
+  // asks once.
+  if (!pitch) {
+    return (
+      <>
+        <style>{'.jorts-footer{display:none}'}</style>
+        <a
+          href={APP_STORE_URL}
+          onClick={() => recordAppTap(token, `${source}_join_line`)}
+          className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl border-[1.5px] px-3 py-2.5 text-center text-[14px] font-bold leading-snug active:opacity-80 transition-opacity"
+          style={{ borderColor: 'var(--accent, #E8A020)', color: 'var(--accent, #E8A020)' }}
+        >
+          <span
+            aria-hidden
+            className="h-7 w-7 flex-none"
+            style={{
+              backgroundColor: 'var(--accent, #E8A020)',
+              WebkitMask: 'url(/jorts-logo.png) center / contain no-repeat',
+              mask: 'url(/jorts-logo.png) center / contain no-repeat',
+            }}
+          />
+          <span>Join Jorts to see who&apos;s going and message the group &rarr;</span>
+        </a>
+      </>
+    );
+  }
 
   // Day of the plan: the news, and the bar moved up to sit right under
   // it (Joe, Dec 14) — no button. The card's own bottom bar steps aside
