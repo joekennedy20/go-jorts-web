@@ -107,6 +107,13 @@ export async function GET() {
         },
       ],
     },
+    // The App Clip: what an /invite/ link opens on an iPhone that
+    // does NOT have Jorts — the plan and "I'm in", nothing installed
+    // (iykyk-frontend ios/JortsClip). Inert until an App Store
+    // version that carries the clip is live.
+    appclips: {
+      apps: ['KW44C92RMU.org.JortsApp.Clip'],
+    },
   };
   return NextResponse.json(body, {
     headers: {

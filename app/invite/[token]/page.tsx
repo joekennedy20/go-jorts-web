@@ -119,7 +119,11 @@ export async function generateMetadata({
           description,
         },
     other: {
-      'apple-itunes-app': `app-id=${APP_STORE_ID}, app-argument=${params.token}`,
+      // app-clip-*: on a phone without Jorts, Safari offers the App
+      // Clip (answer natively, no install) in place of the plain
+      // "get the app" banner. Apple ignores it until a version with
+      // the clip is in the App Store.
+      'apple-itunes-app': `app-id=${APP_STORE_ID}, app-clip-bundle-id=org.JortsApp.Clip, app-clip-display=card, app-argument=${params.token}`,
     },
   };
 }
