@@ -21,6 +21,25 @@ export interface Slot {
   /** Who has it, and how many are waiting. Only ever set on a trip. */
   by: string[];
   asked: number;
+  /** One plan for several people: who has said they can do this. */
+  can?: string[];
+}
+
+/** A calendar sent to several people for ONE plan: everyone taps all
+ *  the times they can, and it books when they pick the same one. */
+export interface GroupAnswer {
+  name: string;
+  slots: string[];
+  me: boolean;
+}
+export interface GroupBooked {
+  slot: string;
+  day: string;
+  block: Block;
+  invite_token: string | null;
+  start_minute?: number | null;
+  duration_minutes?: number | null;
+  tz?: string | null;
 }
 
 export interface MyAsk {
@@ -46,6 +65,12 @@ export interface CalendarPage {
   over: boolean;
   slots: Slot[];
   mine: MyAsk | null;
+  /** 2 or more: one plan for several people. 0 on a plain calendar. */
+  need?: number;
+  title?: string | null;
+  answers?: GroupAnswer[];
+  waiting?: number;
+  booked?: GroupBooked | null;
 }
 
 export function isoDay(d: Date): string {
