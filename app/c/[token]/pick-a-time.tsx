@@ -190,6 +190,25 @@ export function PickATime({ token }: { token: string }) {
     );
   }
 
+  // One plan for several people: a different page (below).
+  if ((page.need ?? 0) >= 2) {
+    return (
+      <Together
+        token={token}
+        page={page}
+        today={today}
+        onIphone={onIphone}
+        firstName={name}
+        mineId={askId.current}
+        onAnswered={async id => {
+          askId.current = id;
+          remember(askKey, id);
+          await load();
+        }}
+      />
+    );
+  }
+
   const mine = page.mine;
   const waiting = mine && (mine.status === 'pending' || mine.status === 'confirming');
   const confirmed = mine && mine.status === 'confirmed';
@@ -320,6 +339,245 @@ export function PickATime({ token }: { token: string }) {
 
     </Shell>
   );
+}
+
+/**
+ * A calendar that went to several people for one plan (Joe,
+ * 2026-12-27: "there's 5 options and both … click on one, that
+ * creates a plan when they both choose the same one").
+ *
+ * Nobody books it alone. You tap every time you can and send them;
+ * each row says who else can. When everyone has answered and one time
+ * is in all the answers, it is booked and this page says so.
+ */
+function Together({
+  token,
+  page,
+  today,
+  onIphone,
+  firstName,
+  mineId,
+  onAnswered,
+}: {
+  token: string;
+  page: CalendarPage;
+  today: string;
+  onIphone: boolean;
+  firstName: string;
+  mineId: string | null;
+  onAnswered: (id: string) => Promise<void>;
+}) {
+  const me = (page.answers || []).find(a => a.me) || null;
+  const said = me ? me.slots.join(',') : '';
+  const [sel, setSel] = useState<string[]>([]);
+  const [name, setName] = useState(firstName);
+  const [sending, setSending] = useState(false);
+  const [sent, setSent] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    // Open on what this browser said last time.
+    if (said) setSel(said.split(','));
+  }, [said]);
+  useEffect(() => {
+    if (firstName) setName(firstName);
+  }, [firstName]);
+
+  const what = page.title || `a time with ${page.name}`;
+  const booked = page.booked || null;
+  const open = page.slots.filter(s => s.state === 'open');
+
+  const send = async () => {
+    if (!sel.length || sending) return;
+    const who = name.trim();
+    if (!who) {
+      setError('Add your name so they know who it is.');
+      return;
+    }
+    setError(null);
+    setSending(true);
+    try {
+      const now = clockNow();
+      const res = await fetch(
+        `${API_URL}/v1/calendar-link/${encodeURIComponent(token)}/answer`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            slots: sel,
+            name: who,
+            today: now.today,
+            minute: now.minute,
+            tz: zone(),
+            ...(mineId ? { mine: mineId } : {}),
+          }),
+        },
+      );
+      if (res.status === 409 || res.status === 410) {
+        setError('Those times just went. Pick again.');
+        setSel([]);
+        return;
+      }
+      if (!res.ok) throw new Error('failed');
+      const got = await res.json();
+      remember('jorts-cal-name', who);
+      setSent(true);
+      await onAnswered(got.id);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    } catch {
+      setError("Couldn't send that. Try again.");
+    } finally {
+      setSending(false);
+    }
+  };
+
+  if (booked) {
+    const cal = calendarLinks(
+      token,
+      {
+        id: 'plan',
+        slot: booked.slot,
+        day: booked.day,
+        block: booked.block,
+        status: 'confirmed',
+        invite_token: booked.invite_token,
+        start_minute: booked.start_minute,
+        duration_minutes: booked.duration_minutes,
+        tz: booked.tz,
+      },
+      page.name,
+    );
+    const going = (page.answers || []).filter(a => a.slots.includes(booked.slot));
+    const iAmOn = !!me && me.slots.includes(booked.slot);
+    return (
+      <Shell eyebrow="IT'S BOOKED" title={page.title || `With ${page.name}`} picture={page.picture}>
+        <div style={{ ...styles.notice, ...styles.noticeYes }}>
+          <p style={styles.noticeTitle}>
+            {iAmOn ? "You're on for " : ''}
+            {iAmOn
+              ? slotWords(booked.day, booked.block, today)
+              : capitalise(slotWords(booked.day, booked.block, today))}
+          </p>
+          <p style={styles.noticeBody}>
+            {dateWords(booked.day)}
+            {booked.start_minute != null ? ` at ${clock(booked.start_minute)}` : ''} with{' '}
+            {[page.name, ...going.filter(a => !a.me).map(a => a.name)].join(', ')}.
+          </p>
+          {cal ? (
+            <>
+              <a href={cal.file} style={styles.cta}>
+                Add to my calendar
+              </a>
+              <a href={cal.google} target="_blank" rel="noreferrer" style={styles.second}>
+                Add to Google Calendar
+              </a>
+            </>
+          ) : null}
+          {booked.invite_token && onIphone ? (
+            <a href={`jorts://plan-invite/${booked.invite_token}`} style={styles.second}>
+              Have Jorts? Open this plan in the app
+            </a>
+          ) : null}
+          {booked.invite_token ? (
+            <a href={`/invite/${booked.invite_token}`} style={cal ? styles.second : styles.cta}>
+              {iAmOn ? 'See the plan' : 'Join the plan'}
+            </a>
+          ) : null}
+        </div>
+      </Shell>
+    );
+  }
+
+  const left = page.waiting ?? 0;
+  return (
+    <Shell eyebrow="WHEN CAN YOU?" title={page.title || `${page.name}'s calendar`} picture={page.picture}>
+      {sent || me ? (
+        <div style={styles.notice}>
+          <p style={styles.noticeTitle}>
+            {left > 0 ? 'Sent. Waiting on the others' : 'No time works for everyone yet'}
+          </p>
+          <p style={styles.noticeBody}>
+            {left > 0
+              ? `It's booked as soon as everyone picks the same time, and this page will say so.`
+              : `Tap more times you can, or ${page.name} will pick one.`}
+          </p>
+        </div>
+      ) : (
+        <p style={styles.body}>
+          {open.length === 0
+            ? `Nothing is open right now. Text ${page.name} and they can free something up.`
+            : `${page.name} wants to do ${what}. Tap every time you can. It's booked when you all pick the same one.`}
+        </p>
+      )}
+
+      <ul style={styles.list}>
+        {open.map(s => {
+          const on = sel.includes(s.slot);
+          const words = slotWords(s.day, s.block, today);
+          const others = (s.can || []).filter(n => !(me && n === me.name));
+          return (
+            <li key={s.slot} style={styles.item}>
+              <button
+                type="button"
+                aria-pressed={on}
+                onClick={() => {
+                  setError(null);
+                  setSent(false);
+                  setSel(on ? sel.filter(x => x !== s.slot) : [...sel, s.slot]);
+                }}
+                style={{ ...styles.row, ...styles.rowOpen, ...(on ? styles.rowSelected : null) }}
+              >
+                <span style={styles.rowLeft}>
+                  <span style={styles.rowWhen}>{capitalise(words)}</span>
+                  <span style={styles.rowDate}>
+                    {dateWords(s.day)}
+                    {others.length ? ` · ${others.join(', ')} can` : ''}
+                  </span>
+                </span>
+                <span style={styles.rowRight}>{on ? 'I can' : ''}</span>
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+
+      {open.length ? (
+        <div style={styles.askBox}>
+          <label htmlFor="who" style={styles.label}>
+            Your name
+          </label>
+          <input
+            id="who"
+            value={name}
+            onChange={e => {
+              setName(e.target.value);
+              setError(null);
+            }}
+            maxLength={40}
+            autoComplete="given-name"
+            placeholder="Sam"
+            style={styles.input}
+          />
+          {error ? <p style={styles.error}>{error}</p> : null}
+          <button
+            type="button"
+            onClick={send}
+            disabled={sending || !sel.length}
+            style={{ ...styles.cta, ...(sel.length ? null : styles.ctaOff) }}
+          >
+            {sending
+              ? 'Sending…'
+              : sel.length
+                ? `Send ${sel.length} ${sel.length === 1 ? 'time' : 'times'}`
+                : 'Tap every time you can'}
+          </button>
+        </div>
+      ) : null}
+    </Shell>
+  );
+}
+
+function capitalise(words: string): string {
+  return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
 function Row({
@@ -521,6 +779,7 @@ const styles: Record<string, React.CSSProperties> = {
     cursor: 'pointer',
     fontFamily: 'inherit',
   },
+  ctaOff: { opacity: 0.45, cursor: 'default' },
   second: {
     display: 'block',
     marginTop: 10,
