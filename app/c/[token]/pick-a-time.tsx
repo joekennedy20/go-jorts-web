@@ -58,6 +58,16 @@ export function PickATime({ token }: { token: string }) {
   const [picked, setPicked] = useState<string | null>(null);
   const [name, setName] = useState('');
   const [sending, setSending] = useState(false);
+  // An iPhone or iPad: the only place the app can be. Known after
+  // the page is up, so the server and the browser draw the same thing.
+  const [onIphone, setOnIphone] = useState(false);
+  useEffect(() => {
+    const ua = window.navigator.userAgent || '';
+    setOnIphone(
+      /iPhone|iPad|iPod/.test(ua) ||
+        (/Macintosh/.test(ua) && window.navigator.maxTouchPoints > 1),
+    );
+  }, []);
   const [error, setError] = useState<string | null>(null);
   const askId = useRef<string | null>(null);
 
@@ -237,6 +247,18 @@ export function PickATime({ token }: { token: string }) {
                 Add to Google Calendar
               </a>
             </>
+          ) : null}
+          {/* Somebody who picked and HAS Jorts ended the night on no
+              plan, friends with nobody (prod, 2026-12-26): "See the
+              plan" is a link to this same site, and Safari keeps
+              those in Safari, so the app never opened. The app's own
+              address does open it, straight to "Join?". Shown on an
+              iPhone only; without the app it does nothing, so it
+              says who it is for. */}
+          {mine.invite_token && onIphone ? (
+            <a href={`jorts://plan-invite/${mine.invite_token}`} style={styles.second}>
+              Have Jorts? Open this plan in the app
+            </a>
           ) : null}
           {mine.invite_token ? (
             <a href={`/invite/${mine.invite_token}`} style={cal ? styles.second : styles.cta}>
